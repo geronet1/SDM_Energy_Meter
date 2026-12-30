@@ -322,6 +322,31 @@ uint8_t SDM::ReceiveError()
     return SDM_ERR_EXCEPTION;
 }
 
+bool SDM::enableAutoDirection(uart_port_t uartNum)
+{
+#if defined(ESP32) && defined(USE_HARDWARESERIAL)
+    if (_dere_pin == NOT_A_PIN || !uart_is_driver_installed(uartNum))
+        return false;
+
+    if (uart_set_hw_flow_ctrl(uartNum, UART_HW_FLOWCTRL_DISABLE, 0) != ESP_OK)
+        return false;
+
+    if (uart_set_pin(uartNum, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE, _dere_pin, UART_PIN_NO_CHANGE) != ESP_OK)
+        return false;
+
+    if (uart_set_mode(uartNum, UART_MODE_RS485_HALF_DUPLEX) != ESP_OK)
+        return false;
+
+    if (uart_set_rts(uartNum, 1) != ESP_OK)
+        return false;
+
+    _autoDirection = true;
+    return true;
+#else
+    return false;
+#endif
+}
+
 uint8_t SDM::readValues(uint16_t start, uint16_t end, uint8_t node, void (*callback)(uint16_t reg, float result))
 {
   uint16_t temp;
@@ -640,7 +665,7 @@ void SDM::flush(unsigned long _flushtime)
 
 void SDM::dereSet(bool _state)
 {
-  if (_dere_pin != NOT_A_PIN)
+  if (_dere_pin != NOT_A_PIN && !_autoDirection)
     digitalWrite(_dere_pin, _state); // receive from SDM -> DE Disable, /RE Enable (for control MAX485)
 }
 

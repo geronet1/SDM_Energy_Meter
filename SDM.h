@@ -14,6 +14,9 @@
 #else
   #include <SoftwareSerial.h>
 #endif
+#if defined(ESP32) && defined(USE_HARDWARESERIAL)
+  #include <driver/uart.h>
+#endif
 //------------------------------------------------------------------------------
 //DEFAULT CONFIG (DO NOT CHANGE ANYTHING!!! for changes use SDM_Config_User.h):
 //------------------------------------------------------------------------------
@@ -355,6 +358,7 @@ class SDM {
     uint8_t available();
     uint8_t Process(void (*callback)(uint16_t reg, float result));
     uint8_t ReceiveError();
+    bool enableAutoDirection(uart_port_t uartNum = UART_NUM_0);
 
     uint8_t readValues(uint16_t start, uint16_t end, uint8_t node, void (*callback)(uint16_t reg, float result)); //  read registers from start to end and from deviceId = node
     float decodeFloatValue() const;
@@ -405,6 +409,7 @@ class SDM {
 #endif
     long _baud = SDM_UART_BAUD;
     int _dere_pin = DERE_PIN;
+    bool _autoDirection = false;
     uint16_t readingerrcode = SDM_ERR_NO_ERROR;                                 //  4 = timeout; 3 = not enough bytes; 2 = number of bytes OK but bytes b0,b1 or b2 wrong, 1 = crc error
     uint16_t msdelay = SDM_TRANSMIT_DELAY;
     uint16_t mstimeout = SDM_RESPONSE_TIMEOUT;
