@@ -430,9 +430,6 @@ bool SDM::enableAutoDirection(uart_port_t uartNum)
     if (uart_set_mode(uartNum, UART_MODE_RS485_HALF_DUPLEX) != ESP_OK)
         return false;
 
-    if (uart_set_rts(uartNum, 1) != ESP_OK)
-        return false;
-
     _autoDirection = true;
     return true;
 #else
