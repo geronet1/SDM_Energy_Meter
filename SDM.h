@@ -321,6 +321,7 @@ SDM630 / SDM72 / SDM72V2:
 
 
 #define SDM_HOLDING_SERIAL_NUMBER                     0xFC00
+#define SDM_HOLDING_METER_CODE                        0xFC02
 #define SDM_HOLDING_SOFTWARE_VERSION                  0xFC03
 
 
@@ -353,10 +354,12 @@ class SDM {
 
     void enableTransmit();
     uint8_t Transmit(uint16_t start, uint16_t end, uint8_t node, uint8_t functionCode);
+    uint8_t TransmitRegisters(uint16_t start, uint16_t registerCount, uint8_t node, uint8_t functionCode);
     void disableTransmit();
     bool Receive();
     uint8_t available();
     uint8_t Process(void (*callback)(uint16_t reg, float result));
+    uint8_t ProcessRegisters(uint16_t *values, uint8_t valueCapacity);
     uint8_t ReceiveError();
     bool enableAutoDirection(uart_port_t uartNum = UART_NUM_0);
 

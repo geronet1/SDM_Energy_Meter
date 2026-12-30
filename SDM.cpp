@@ -220,30 +220,42 @@ void SDM::enableTransmit()
 
 uint8_t SDM::Transmit(uint16_t start, uint16_t end, uint8_t node, uint8_t functionCode)
 {
-  uint16_t temp;
-  uint8_t registers = 2;
+  const uint16_t registers = end ? (uint16_t)(end - start + 2) : 2;
+  return TransmitRegisters(start, registers, node, functionCode);
+}
+
+uint8_t SDM::TransmitRegisters(uint16_t start, uint16_t registerCount, uint8_t node, uint8_t functionCode)
+{
+  if (registerCount == 0 || registerCount > 125)
+    return 0;
+
+  uint16_t crc;
   startRegister = start;
   this->node = node;
   this->functionCode = functionCode;
-  if (end)
-    registers = end - start + 2; // one float = two register = four bytes
 
-  receiveSize = 3 + (registers * 2) + 2; // 3 bytes + (registers * 2) + 2 bytes crc
-  uint8_t sdmarr[8] = {node, functionCode, 0, 0, SDM_B_05, registers, 0, 0};
+  receiveSize = (uint8_t)(3 + registerCount * 2 + 2);
 
-  sdmarr[2] = highByte(start);
-  sdmarr[3] = lowByte(start);
-  temp = calculateCRC(sdmarr, 6); // calculate out crc only from first 6 bytes
-  sdmarr[6] = lowByte(temp);
-  sdmarr[7] = highByte(temp);
+  uint8_t request[8] = {
+      node,
+      functionCode,
+      highByte(start),
+      lowByte(start),
+      highByte(registerCount),
+      lowByte(registerCount),
+      0,
+      0};
+
+  crc = calculateCRC(request, 6);
+  request[6] = lowByte(crc);
+  request[7] = highByte(crc);
 
 #if !defined(USE_HARDWARESERIAL)
-  sdmSer.listen(); // enable softserial rx interrupt
+  sdmSer.listen();
 #endif
 
-  flush();  // read serial if any old data is available
-
-  sdmSer.write(sdmarr, 8);
+  flush();
+  sdmSer.write(request, sizeof(request));
 
   return receiveSize;
 }
@@ -288,6 +300,64 @@ uint8_t SDM::Process(void (*callback)(uint16_t reg, float result))
 
         callback(startRegister, res);
         startRegister += 2;
+      }
+    }
+    else
+    {
+      readErr = SDM_ERR_CRC_ERROR;
+    }
+  }
+  else
+  {
+    readErr = SDM_ERR_WRONG_BYTES;
+  }
+
+  delete[] buffer;
+
+  if (readErr == SDM_ERR_NO_ERROR)
+    readingsuccesscount++;
+  else
+    readingerrcount++;
+
+  return readErr;
+}
+
+uint8_t SDM::ProcessRegisters(uint16_t *values, uint8_t valueCapacity)
+{
+  if (values == nullptr || receiveSize < 7)
+  {
+    readingerrcount++;
+    return SDM_ERR_WRONG_BYTES;
+  }
+
+  const uint8_t byteCount = receiveSize - 5;
+  const uint8_t valueCount = byteCount / 2;
+
+  if ((byteCount & 1) || valueCount > valueCapacity)
+  {
+    readingerrcount++;
+    return SDM_ERR_WRONG_BYTES;
+  }
+
+  uint8_t *buffer = new uint8_t[receiveSize]();
+  uint8_t readErr = SDM_ERR_NO_ERROR;
+
+  for (uint8_t i = 0; i < receiveSize; i++)
+    buffer[i] = sdmSer.read();
+
+  if (buffer[0] == node &&
+      buffer[1] == functionCode &&
+      buffer[2] == byteCount)
+  {
+    const uint16_t crc = ((uint16_t)buffer[receiveSize - 1] << 8) |
+                         buffer[receiveSize - 2];
+
+    if (calculateCRC(buffer, receiveSize - 2) == crc)
+    {
+      for (uint8_t i = 0; i < valueCount; i++)
+      {
+        values[i] = ((uint16_t)buffer[3 + i * 2] << 8) |
+                    buffer[4 + i * 2];
       }
     }
     else
