@@ -5,6 +5,7 @@
  */
 //------------------------------------------------------------------------------
 #include "SDM.h"
+#include <string.h>
 //------------------------------------------------------------------------------
 #if defined(USE_HARDWARESERIAL)
 #if defined(ESP8266)
@@ -250,6 +251,10 @@ uint8_t SDM::TransmitRegisters(uint16_t start, uint16_t registerCount, uint8_t n
   request[6] = lowByte(crc);
   request[7] = highByte(crc);
 
+  memcpy(_lastTxFrame, request, sizeof(_lastTxFrame));
+  _lastTxLength = sizeof(_lastTxFrame);
+  _lastRxLength = 0;
+
 #if !defined(USE_HARDWARESERIAL)
   sdmSer.listen();
 #endif
@@ -279,10 +284,13 @@ uint8_t SDM::Process(void (*callback)(uint16_t reg, float result))
 {
   uint8_t *buffer = new uint8_t[receiveSize]();
   uint16_t readErr = SDM_ERR_NO_ERROR;
+  _lastRxLength = 0;
 
   for (int n = 0; n < receiveSize; n++)
   {
     buffer[n] = sdmSer.read();
+    if (_lastRxLength < sizeof(_lastRxFrame))
+      _lastRxFrame[_lastRxLength++] = buffer[n];
   }
 
   if (buffer[0] == node && buffer[1] == SDM_B_02 && buffer[2] == (receiveSize - 5))
@@ -341,9 +349,14 @@ uint8_t SDM::ProcessRegisters(uint16_t *values, uint8_t valueCapacity)
 
   uint8_t *buffer = new uint8_t[receiveSize]();
   uint8_t readErr = SDM_ERR_NO_ERROR;
+  _lastRxLength = 0;
 
   for (uint8_t i = 0; i < receiveSize; i++)
+  {
     buffer[i] = sdmSer.read();
+    if (_lastRxLength < sizeof(_lastRxFrame))
+      _lastRxFrame[_lastRxLength++] = buffer[i];
+  }
 
   if (buffer[0] == node &&
       buffer[1] == functionCode &&
@@ -382,14 +395,24 @@ uint8_t SDM::ProcessRegisters(uint16_t *values, uint8_t valueCapacity)
 
 uint8_t SDM::ReceiveError()
 {
+  _lastRxLength = 0;
   for (uint8_t n = 0; n < 5; n++)
   {
     sdmarr[n] = sdmSer.read();
+    _lastRxFrame[_lastRxLength++] = sdmarr[n];
   }
   if (validChecksum(sdmarr, 5))
     return sdmarr[2];
   else
     return SDM_ERR_EXCEPTION;
+}
+
+uint16_t SDM::captureAvailable()
+{
+  _lastRxLength = 0;
+  while (sdmSer.available() > 0 && _lastRxLength < sizeof(_lastRxFrame))
+    _lastRxFrame[_lastRxLength++] = (uint8_t)sdmSer.read();
+  return _lastRxLength;
 }
 
 bool SDM::enableAutoDirection(uart_port_t uartNum)

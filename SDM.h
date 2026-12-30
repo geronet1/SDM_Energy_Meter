@@ -361,6 +361,11 @@ class SDM {
     uint8_t Process(void (*callback)(uint16_t reg, float result));
     uint8_t ProcessRegisters(uint16_t *values, uint8_t valueCapacity);
     uint8_t ReceiveError();
+    uint16_t captureAvailable();
+    const uint8_t *getLastTxFrame() const { return _lastTxFrame; }
+    uint8_t getLastTxLength() const { return _lastTxLength; }
+    const uint8_t *getLastRxFrame() const { return _lastRxFrame; }
+    uint16_t getLastRxLength() const { return _lastRxLength; }
     bool enableAutoDirection(uart_port_t uartNum = UART_NUM_0);
 
     uint8_t readValues(uint16_t start, uint16_t end, uint8_t node, void (*callback)(uint16_t reg, float result)); //  read registers from start to end and from deviceId = node
@@ -426,6 +431,10 @@ class SDM {
     uint8_t receiveSize;
 
     uint8_t sdmarr[FRAMESIZE] = {};
+    uint8_t _lastTxFrame[8] = {};
+    uint8_t _lastTxLength = 0;
+    uint8_t _lastRxFrame[255] = {};
+    uint16_t _lastRxLength = 0;
     uint16_t calculateCRC(const uint8_t *array, uint8_t len) const;
     void flush(unsigned long _flushtime = 0);                                   //  read serial if any old data is available or for a given time in ms
     void dereSet(bool _state = LOW);                                            //  for control MAX485 DE/RE pins, LOW receive from SDM, HIGH transmit to SDM
